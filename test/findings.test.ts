@@ -77,6 +77,80 @@ describe('findAdded', () => {
 		expect(findAdded([clone('/r/utils.js', '/r/parse.js')], originals, reader(files))).toEqual([]);
 	});
 
+	it.each([
+		['appended', `${isRecord}\n${isRecord}`],
+		['prepended and reindented', `${isRecord.replaceAll('  return', '    return')}\n${isRecord}`],
+	])('reports an exact copy %s within a touched file', (_position, current) => {
+		const path = '/r/utils.js';
+		const pair = clone(path, path, {
+			second: { path, start: 5, end: 7 },
+		});
+		const originals = new Map([[path, isRecord]]);
+		for (const candidate of [pair, { ...pair, first: pair.second, second: pair.first }]) {
+			const findings = findAdded([candidate], originals, reader({ [path]: current }));
+			expect(findings).toHaveLength(1);
+			expect(findings[0]).toMatchObject({
+				added: { path, start: 5, end: 7 },
+				existing: { path, start: 1, end: 3 },
+				bothAdded: false,
+			});
+		}
+	});
+
+	it.each([false, true])('ignores existing same-file copies (moved: %s)', (moved) => {
+		const path = '/r/utils.js';
+		const original = `${isRecord}\n${isRecord}\n// footer\n`;
+		const current = moved
+			? `// footer\n\n${isRecord}\n${isRecord}`.replaceAll('  return', '\treturn')
+			: original;
+		const offset = moved ? 2 : 0;
+		expect(
+			findAdded(
+				[
+					clone(path, path, {
+						first: { path, start: 1 + offset, end: 3 + offset },
+						second: { path, start: 5 + offset, end: 7 + offset },
+					}),
+				],
+				new Map([[path, original]]),
+				reader({ [path]: current }),
+			),
+		).toEqual([]);
+	});
+
+	it('reports a third identical occurrence without marking the original copies as new', () => {
+		const path = '/r/utils.js';
+		const originals = new Map([[path, `${isRecord}\n${isRecord}`]]);
+		const read = reader({ [path]: `${isRecord}\n${isRecord}\n${isRecord}` });
+		const findings = findAdded(
+			[
+				clone(path, path, { second: { path, start: 5, end: 7 } }),
+				clone(path, path, { second: { path, start: 9, end: 11 } }),
+			],
+			originals,
+			read,
+		);
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toMatchObject({
+			added: { path, start: 9, end: 11 },
+			existing: { path, start: 1, end: 3 },
+			bothAdded: false,
+		});
+	});
+
+	it('ignores a moved function that still duplicates another function in its file', () => {
+		const path = '/r/utils.js';
+		expect(
+			findAdded(
+				[clone(path, path, { second: { path, start: 5, end: 7 } })],
+				new Map([[path, `${isRecord}\n${copy}`]]),
+				reader({
+					[path]: `${copy}\n${isRecord}`,
+				}),
+			),
+		).toEqual([]);
+	});
+
 	it('marks a pair where both sides are new', () => {
 		const originals = new Map<string, string | null>([
 			['/r/utils.js', null],

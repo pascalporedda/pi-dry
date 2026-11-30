@@ -105,6 +105,24 @@ describe('settle mode', () => {
 		expect(await fire('agent_before_settle', settle)).toBeUndefined();
 	});
 
+	it.each([1, 2])('reports an extra exact copy with %i existing copies', async (count) => {
+		const original = Array.from({ length: count }, () => isRecord).join('\n');
+		await writeFile(join(dir, 'src/utils.js'), original);
+		const { fire, command } = setup();
+		await fire('session_start');
+		await command('on');
+		await agentWrites(fire, 'src/utils.js', `${isRecord}\n${original}`);
+
+		const result = (await fire('agent_before_settle', settle)) as {
+			entries: { content: string }[];
+			continue: boolean;
+		};
+		expect(result.continue).toBe(true);
+		expect(result.entries[0]?.content).toContain(
+			`- src/utils.js:5-${count * 4 + 3} duplicates src/utils.js:1-${count * 4 - 1}`,
+		);
+	});
+
 	it('stays quiet when the run added no duplicate', async () => {
 		const { fire, command } = setup();
 		await fire('session_start');

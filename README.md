@@ -49,7 +49,7 @@ After each successful `edit` or `write`, pi-dry scans the project and appends th
 pi-dry reports a clone from jscpd only when at least one side of it is code the agent added in the current prompt:
 
 - The file was changed with `edit` or `write` in this prompt.
-- The code of that side was not in the file before the first change.
+- That side is an additional occurrence of the code compared with the file before the first change.
 
 Duplicates that were in the project before are not reported. pi-dry reports each finding once for each prompt. Only programming languages count. Clones in Markdown, JSON, CSS and other markup or data files are ignored. In Vue, Svelte and Astro files, jscpd compares the code in the script blocks.
 

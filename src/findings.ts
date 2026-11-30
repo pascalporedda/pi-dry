@@ -83,6 +83,17 @@ function sliceLines(content: string, side: Side): string[] {
 	return content.split('\n').slice(side.start - 1, side.end);
 }
 
+function countOccurrences(content: string, code: string): number {
+	let count = 0;
+	let offset = content.indexOf(code);
+	while (offset !== -1) {
+		count++;
+		// jscpd can report overlapping blocks, such as two copies within three.
+		offset = content.indexOf(code, offset + 1);
+	}
+	return count;
+}
+
 function isAdded(side: Side, originals: Originals, read: (path: string) => string | undefined) {
 	const original = originals.get(side.path);
 	if (original === undefined) return false;
@@ -90,7 +101,11 @@ function isAdded(side: Side, originals: Originals, read: (path: string) => strin
 	const current = read(side.path);
 	if (current === undefined) return false;
 	const code = normalize(sliceLines(current, side));
-	return !normalize(original.split('\n')).includes(code);
+	if (!code) return false;
+	const originalCount = countOccurrences(normalize(original.split('\n')), code);
+	// Reserve the first N occurrences for the original copies, even if they moved.
+	const throughSide = normalize(current.split('\n').slice(0, side.end));
+	return countOccurrences(throughSide, code) > originalCount;
 }
 
 function label(clone: Clone): string {
@@ -101,7 +116,7 @@ function label(clone: Clone): string {
 
 /**
  * Returns the clones with at least one side the agent added in this run: a side in a touched file
- * whose code was not in that file before the run.
+ * whose occurrence exceeds the number of copies in that file before the run.
  */
 export function findAdded(
 	clones: Clone[],

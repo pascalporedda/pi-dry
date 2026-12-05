@@ -22,7 +22,7 @@ Run `/reload` in existing Pi sessions. The jscpd binary comes with the package. 
 
 ## Usage
 
-pi-dry is off until you turn it on for a project.
+pi-dry defaults to settle mode for every project. Use `/dry off` to disable it for a project, including future sessions.
 
 ```
 /dry on       # check once the agent is done (same as /dry settle)
@@ -32,7 +32,7 @@ pi-dry is off until you turn it on for a project.
 /dry          # show the status
 ```
 
-pi-dry remembers the mode for each project (the git root, or the working directory outside git) in `~/.pi/agent/pi-dry.json`. The footer shows `dry: settle` or `dry: edit` while a check is active.
+pi-dry remembers the mode, including off, for each project (the git root, or the working directory outside git) in `~/.pi/agent/pi-dry.json`. The footer shows `dry: settle` or `dry: edit` while a check is active.
 
 ### Settle mode
 

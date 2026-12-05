@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -89,10 +89,9 @@ const settle = {
 };
 
 describe('settle mode', () => {
-	it('asks the agent to continue once when the run added a duplicate', async () => {
-		const { fire, command } = setup();
+	it('defaults to checking once when the run added a duplicate', async () => {
+		const { fire } = setup();
 		await fire('session_start');
-		await command('on');
 
 		expect(await agentWrites(fire, 'src/parse.js', copy)).toBeUndefined();
 		const result = (await fire('agent_before_settle', settle)) as {
@@ -150,17 +149,64 @@ describe('edit mode', () => {
 });
 
 describe('/dry', () => {
-	it('remembers the mode per project', async () => {
+	it('defaults to settle for a project not listed in existing settings', async () => {
+		await mkdir(join(dir, 'agent'));
+		await writeFile(
+			join(dir, 'agent/pi-dry.json'),
+			JSON.stringify({ projects: { '/another-project': 'off' } }),
+		);
+		const { fire, command, ctx } = setup();
+		await fire('session_start');
+		expect(ctx.ui.setStatus).toHaveBeenLastCalledWith('pi-dry', 'dry: settle');
+		await command('');
+		expect(ctx.ui.notify).toHaveBeenLastCalledWith(
+			`pi-dry: settle mode for ${await realpath(dir)}`,
+			'info',
+		);
+	});
+
+	it('persists off across sessions and stops checking the project', async () => {
 		const first = setup();
 		await first.fire('session_start');
-		await first.command('edit');
+		await first.command('off');
+		const root = await realpath(dir);
+		const settings = JSON.parse(await readFile(join(dir, 'agent/pi-dry.json'), 'utf8'));
+		expect(settings).toEqual({ projects: { [root]: 'off' } });
 
 		const second = setup();
 		await second.fire('session_start');
-		expect(second.ctx.ui.setStatus).toHaveBeenLastCalledWith('pi-dry', 'dry: edit');
+		expect(second.ctx.ui.setStatus).toHaveBeenLastCalledWith('pi-dry', undefined);
+		await second.command('');
+		expect(second.ctx.ui.notify).toHaveBeenLastCalledWith(`pi-dry: off for ${root}`, 'info');
+		expect(await agentWrites(second.fire, 'src/parse.js', copy)).toBeUndefined();
+		expect(await second.fire('agent_before_settle', settle)).toBeUndefined();
+	});
 
-		await second.command('off');
+	it.each(['on', 'settle', 'edit'])('re-enables and remembers %s mode after off', async (arg) => {
+		const first = setup();
+		await first.fire('session_start');
+		await first.command('off');
+		await first.command(arg);
+
+		const mode = arg === 'edit' ? 'edit' : 'settle';
+		const root = await realpath(dir);
 		const settings = JSON.parse(await readFile(join(dir, 'agent/pi-dry.json'), 'utf8'));
-		expect(settings).toEqual({ projects: {} });
+		expect(settings).toEqual({ projects: { [root]: mode } });
+
+		const second = setup();
+		await second.fire('session_start');
+		expect(second.ctx.ui.setStatus).toHaveBeenLastCalledWith('pi-dry', `dry: ${mode}`);
+		await second.command('');
+		expect(second.ctx.ui.notify).toHaveBeenLastCalledWith(
+			`pi-dry: ${mode} mode for ${root}`,
+			'info',
+		);
+		const editResult = await agentWrites(second.fire, 'src/parse.js', copy);
+		if (mode === 'edit') {
+			expect(editResult).toEqual({ content: expect.any(Array) });
+		} else {
+			expect(editResult).toBeUndefined();
+			expect(await second.fire('agent_before_settle', settle)).toMatchObject({ continue: true });
+		}
 	});
 });

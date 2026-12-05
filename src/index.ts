@@ -43,7 +43,7 @@ export default function dry(pi: ExtensionAPI) {
 	const settingsFile = join(getAgentDir(), 'pi-dry.json');
 	const run: RunCommand = (command, args, options) => pi.exec(command, args, options);
 	let project: Project | undefined;
-	let mode: Mode | undefined;
+	let mode: Mode = 'settle';
 	let originals = new Map<string, Promise<string | null>>();
 	let reported = new Set<string>();
 	let settleChecked = false;
@@ -57,7 +57,7 @@ export default function dry(pi: ExtensionAPI) {
 	}
 
 	function showStatus(ctx: ExtensionContext) {
-		ctx.ui.setStatus('pi-dry', mode ? `dry: ${mode}` : undefined);
+		ctx.ui.setStatus('pi-dry', mode === 'off' ? undefined : `dry: ${mode}`);
 	}
 
 	async function unreported(root: string, signal: AbortSignal | undefined): Promise<Finding[]> {
@@ -93,7 +93,7 @@ export default function dry(pi: ExtensionAPI) {
 	});
 
 	pi.on('tool_call', async (event) => {
-		if (!mode || !project) return;
+		if (mode === 'off' || !project) return;
 		if (!isToolCallEventType('edit', event) && !isToolCallEventType('write', event)) return;
 		const path = toolPath(event.input.path, project.cwd);
 		const original = originals.get(path) ?? readFile(path, 'utf8').catch(() => null);
@@ -144,7 +144,7 @@ export default function dry(pi: ExtensionAPI) {
 		handler: async (args, ctx) => {
 			project ??= await projectOf(ctx.cwd);
 			const root = project.root;
-			const status = () => `pi-dry: ${mode ? `${mode} mode` : 'off'} for ${root}`;
+			const status = () => `pi-dry: ${mode === 'off' ? 'off' : `${mode} mode`} for ${root}`;
 			const arg = args.trim().toLowerCase();
 			if (!arg) {
 				ctx.ui.notify(status(), 'info');
@@ -157,7 +157,7 @@ export default function dry(pi: ExtensionAPI) {
 				);
 				return;
 			}
-			mode = arg === 'off' ? undefined : arg === 'edit' ? 'edit' : 'settle';
+			mode = arg === 'off' ? 'off' : arg === 'edit' ? 'edit' : 'settle';
 			await writeMode(settingsFile, root, mode);
 			showStatus(ctx);
 			ctx.ui.notify(status(), 'info');

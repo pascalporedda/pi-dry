@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-export type Mode = 'settle' | 'edit';
+export type Mode = 'settle' | 'edit' | 'off';
 
 type Settings = { projects: Record<string, Mode> };
 
@@ -14,15 +14,13 @@ async function load(file: string): Promise<Settings> {
 	}
 }
 
-export async function readMode(file: string, root: string): Promise<Mode | undefined> {
-	return (await load(file)).projects[root];
+export async function readMode(file: string, root: string): Promise<Mode> {
+	return (await load(file)).projects[root] ?? 'settle';
 }
 
-/** Stores the mode of one project. `undefined` turns the check off for it. */
-export async function writeMode(file: string, root: string, mode: Mode | undefined): Promise<void> {
+export async function writeMode(file: string, root: string, mode: Mode): Promise<void> {
 	const settings = await load(file);
-	if (mode) settings.projects[root] = mode;
-	else delete settings.projects[root];
+	settings.projects[root] = mode;
 	await mkdir(dirname(file), { recursive: true });
 	await writeFile(file, `${JSON.stringify(settings, null, '\t')}\n`);
 }

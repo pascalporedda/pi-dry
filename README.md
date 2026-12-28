@@ -75,10 +75,12 @@ jscpd also skips the files in `.gitignore`. pi-dry always turns on function simi
 
 ## Development
 
+Use [Vite+](https://viteplus.dev/). The Node 26 version is pinned in `.node-version`.
+
 ```sh
-pnpm install
-pnpm test
-pnpm run check
+vp install
+vp check
+vp test run
 ```
 
 To try a local copy in Pi:

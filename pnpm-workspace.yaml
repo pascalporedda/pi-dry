@@ -3,7 +3,7 @@ allowBuilds:
   esbuild: false
   protobufjs: false
 overrides:
-  vite@*: npm:@voidzero-dev/vite-plus-core@1.0.0
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
 peerDependencyRules:
   allowAny:
     - vite
